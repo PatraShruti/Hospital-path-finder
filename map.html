@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Hospital Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css"/>
+    <style>
+        #map { height: 650px; width: 100%; border: 2px solid #ccc; border-radius: 8px;}
+        body { font-family: Arial, sans-serif; text-align: center; margin: 20px;}
+        #error-msg { color: red; font-weight: bold; display: none; margin-bottom: 15px;}
+        
+        .blue-label {
+            background-color: rgba(255, 255, 255, 0.85);
+            border: 1px solid blue; border-radius: 4px; color: blue;
+            font-weight: bold; font-size: 11px; padding: 2px 4px; box-shadow: none;
+        }
+        .red-label {
+            background-color: white;
+            border: 2px solid red; border-radius: 5px; color: red;
+            font-weight: bold; font-size: 14px; padding: 4px 8px; box-shadow: 0px 0px 5px rgba(0,0,0,0.5);
+        }
+        .leaflet-tooltip-left::before, .leaflet-tooltip-right::before, .leaflet-tooltip-top::before, .leaflet-tooltip-bottom::before {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+
+<h2>Hospital Shortest Path Map</h2>
+<p>All valid routes are marked in <strong style="color:blue;">blue</strong>. The path to the nearest hospital is marked in <strong style="color:red;">red</strong>.</p>
+<div id="error-msg">⚠️ Cannot find path_data.js! Did you run the C code? Make sure the file is in the 'output' folder.</div>
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+<script src="output/path_data.js"></script>
+
+<script>
+// 1. REALISTIC DATA MATCHING THE C MATRIX
+const hospitals = [
+    {"name": "CGU", "distances": [0, 0, 6, 8, 0, 0, 0, 0]},
+    {"name": "Apollo Hospitals", "distances": [0, 0, 0, 0, 0, 2, 0, 3]},
+    {"name": "Manipal Hospitals", "distances": [6, 0, 0, 2, 0, 0, 3, 0]},
+    {"name": "SUM Ultimate", "distances": [8, 0, 2, 0, 5, 0, 3, 0]},
+    {"name": "Utkal Hospital", "distances": [0, 0, 0, 5, 0, 2, 5, 2]},
+    {"name": "Care Hospital", "distances": [0, 2, 0, 0, 2, 0, 0, 1]},
+    {"name": "Vivekanand Hospital", "distances": [0, 0, 3, 3, 5, 0, 0, 0]},
+    {"name": "Sparsh Hospital", "distances": [0, 3, 0, 0, 2, 1, 0, 0]}
+];
+
+const coords = [
+    [20.2222, 85.7353], // CGU
+    [20.3061, 85.8318], // Apollo
+    [20.2604, 85.7772], // Manipal
+    [20.2831, 85.7724], // SUM
+    [20.3227, 85.8004], // Utkal
+    [20.3213, 85.8203], // Care
+    [20.2793, 85.8002], // Vivekanand
+    [20.3302, 85.8224]  // Sparsh
+];
+
+var map = L.map('map').setView([20.2961, 85.8245], 12);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: 'OpenStreetMap' }).addTo(map);
+
+hospitals.forEach((h, i) => {
+    let marker = L.marker(coords[i]).addTo(map).bindPopup(`<b>${h.name}</b>`);
+    if(i === 0) marker.openPopup(); 
+});
+
+// Draw Blue Lines with accurate realistic distances
+for (let i = 0; i < hospitals.length; i++) {
+    for (let j = i + 1; j < hospitals.length; j++) {
+        let distance = hospitals[i].distances[j];
+        if (distance > 0) {
+            let blueLine = L.polyline([coords[i], coords[j]], { color: 'blue', weight: 2, opacity: 0.5, dashArray: "5, 5" }).addTo(map);
+            blueLine.bindTooltip(`${distance} km`, { permanent: true, direction: 'center', className: 'blue-label' });
+        }
+    }
+}
+
+// Draw Red shortest path
+if (typeof pathData !== 'undefined') {
+    let pathCoords = [];
+    pathData.path.forEach(pathNodeName => {
+        hospitals.forEach((hospitalObj, index) => {
+            if (hospitalObj.name === pathNodeName) {
+                pathCoords.push(coords[index]);
+            }
+        });
+    });
+
+    let redLine = L.polyline(pathCoords, { color: 'red', weight: 6, opacity: 1.0 }).addTo(map);
+    redLine.bindTooltip(`Shortest Path: ${pathData.distance} km`, { permanent: true, direction: 'center', className: 'red-label' });
+} else {
+    document.getElementById("error-msg").style.display = "block";
+}
+</script>
+
+</body>
+</html>
